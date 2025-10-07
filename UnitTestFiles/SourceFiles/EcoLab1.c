@@ -24,165 +24,289 @@
 #include "IdEcoInterfaceBus1.h"
 #include "IdEcoFileSystemManagement1.h"
 #include "IdEcoLab1.h"
+#include <stdlib.h>
+#include <time.h>
 
 /*
  *
  * <сводка>
- *   Функция тестирования сортировки
+ *   Функция проверки отсортированности массива
  * </сводка>
  *
  * <описание>
- *   Функция для тестирования сортировки кучей
+ *   Проверяет, что массив отсортирован по возрастанию
  * </описание>
  *
  */
-void testHeapSort(IEcoLab1* pIEcoLab1, IEcoMemoryAllocator1* pIMem) {
-    int16_t result = -1;
+int isSorted(int arr[], int n) {
     int i;
-    int sorted;
+    for (i = 0; i < n - 1; i++) {
+        if (arr[i] > arr[i + 1]) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/*
+ *
+ * <сводка>
+ *   Функция генерации случайного массива
+ * </сводка>
+ *
+ * <описание>
+ *   Генерирует массив случайных чисел заданного размера
+ * </описание>
+ *
+ */
+void generateRandomArray(int arr[], int n, int min_val, int max_val) {
+    int i;
+    for (i = 0; i < n; i++) {
+        arr[i] = min_val + rand() % (max_val - min_val + 1);
+    }
+}
+
+/*
+ *
+ * <сводка>
+ *   Функция копирования массива
+ * </сводка>
+ *
+ * <описание>
+ *   Создает копию массива
+ * </описание>
+ *
+ */
+void copyArray(int dest[], int src[], int n) {
+    int i;
+    for (i = 0; i < n; i++) {
+        dest[i] = src[i];
+    }
+}
+
+/*
+ *
+ * <сводка>
+ *   Функция массового тестирования
+ * </сводка>
+ *
+ * <описание>
+ *   Тестирует сортировку на 1000 случайных массивах
+ * </описание>
+ *
+ */
+void massTestHeapSort(IEcoLab1* pIEcoLab1, IEcoMemoryAllocator1* pIMem) {
+    int test_count = 1000;
+    int success_count = 0;
+    int fail_count = 0;
+    int i, j;
+    clock_t start_time, end_time;
+    double total_time = 0.0;
     
-    /* Тест 1: Сортировка обычного массива */
-    printf("=== Тест 1: Сортировка обычного массива ===\n");
-    {
-        int arr1[] = {12, 11, 13, 5, 6, 7};
-        int n1 = sizeof(arr1) / sizeof(arr1[0]);
+    /* Different array sizes for testing */
+    int sizes[] = {10, 50, 100, 200, 500};
+    int num_sizes = sizeof(sizes) / sizeof(sizes[0]);
+    
+    /* Initialize random number generator */
+    srand((unsigned int)time(NULL));
+    
+    printf("=========================================\n");
+    printf("MASS TESTING (1000 arrays)\n");
+    printf("=========================================\n\n");
+    
+    start_time = clock();
+    
+    for (i = 0; i < test_count; i++) {
+        /* Select random array size */
+        int size_index = rand() % num_sizes;
+        int n = sizes[size_index];
         
-        printf("Исходный массив: ");
-        for (i = 0; i < n1; i++) {
-            printf("%d ", arr1[i]);
+        /* Allocate memory for original and test arrays */
+        int* original_arr = (int*)pIMem->pVTbl->Alloc(pIMem, n * sizeof(int));
+        int* test_arr = (int*)pIMem->pVTbl->Alloc(pIMem, n * sizeof(int));
+        
+        if (original_arr == NULL || test_arr == NULL) {
+            printf("Memory allocation error for test %d\n", i + 1);
+            continue;
         }
-        printf("\n");
         
-        pIEcoLab1->pVTbl->qsort(pIEcoLab1, arr1, n1);
+        /* Generate random array */
+        generateRandomArray(original_arr, n, -1000, 1000);
         
-        printf("Отсортированный массив: ");
-        for (i = 0; i < n1; i++) {
-            printf("%d ", arr1[i]);
-        }
-        printf("\n");
+        /* Copy array for testing */
+        copyArray(test_arr, original_arr, n);
         
-        /* Проверка корректности сортировки */
-        sorted = 1;
-        for (i = 0; i < n1 - 1; i++) {
-            if (arr1[i] > arr1[i + 1]) {
-                sorted = 0;
-                break;
+        /* Sort array */
+        pIEcoLab1->pVTbl->qsort(pIEcoLab1, test_arr, n);
+        
+        /* Check result */
+        if (isSorted(test_arr, n)) {
+            success_count++;
+        } else {
+            fail_count++;
+            /* Output information about failed test */
+            if (fail_count <= 10) { /* Limit output to first 10 errors */
+                printf("TEST %d FAILED (size: %d)\n", i + 1, n);
+                printf("Original array: ");
+                for (j = 0; j < (n < 20 ? n : 20); j++) {
+                    printf("%d ", original_arr[j]);
+                }
+                if (n >= 20) printf("...");
+                printf("\n");
+                
+                printf("Result: ");
+                for (j = 0; j < (n < 20 ? n : 20); j++) {
+                    printf("%d ", test_arr[j]);
+                }
+                if (n >= 20) printf("...");
+                printf("\n\n");
             }
         }
-        printf("Результат: %s\n\n", sorted ? "УСПЕХ" : "ОШИБКА");
+        
+        /* Free memory */
+        pIMem->pVTbl->Free(pIMem, original_arr);
+        pIMem->pVTbl->Free(pIMem, test_arr);
+        
+        /* Progress bar */
+        if ((i + 1) % 100 == 0) {
+            printf("Tests completed: %d/%d\n", i + 1, test_count);
+        }
     }
     
-    /* Тест 2: Сортировка уже отсортированного массива */
-    printf("=== Тест 2: Сортировка уже отсортированного массива ===\n");
+    end_time = clock();
+    total_time = ((double)(end_time - start_time)) / CLOCKS_PER_SEC;
+    
+    printf("\n=========================================\n");
+    printf("MASS TESTING RESULTS\n");
+    printf("=========================================\n");
+    printf("Total tests: %d\n", test_count);
+    printf("Successful: %d (%.1f%%)\n", success_count, (double)success_count / test_count * 100);
+    printf("Failed: %d (%.1f%%)\n", fail_count, (double)fail_count / test_count * 100);
+    printf("Total execution time: %.2f seconds\n", total_time);
+    printf("Average time per test: %.4f seconds\n", total_time / test_count);
+    
+    if (fail_count == 0) {
+        printf("\n ALL TESTS PASSED SUCCESSFULLY!\n");
+    } else {
+        printf("\n Errors found in %d tests\n", fail_count);
+    }
+    printf("=========================================\n\n");
+}
+
+/*
+ *
+ * <сводка>
+ *   Функция тестирования пограничных случаев
+ * </сводка>
+ *
+ * <описание>
+ *   Тестирует особые случаи массивов
+ * </описание>
+ *
+ */
+void edgeCaseTests(IEcoLab1* pIEcoLab1, IEcoMemoryAllocator1* pIMem) {
+    int i;
+    
+    printf("=========================================\n");
+    printf("EDGE CASE TESTING\n");
+    printf("=========================================\n\n");
+    
+    /* Test 1: Very large value range */
+    printf("Test 1: Large value range\n");
     {
-        int arr2[] = {1, 2, 3, 4, 5};
-        int n2 = sizeof(arr2) / sizeof(arr2[0]);
+        int arr[] = {INT_MIN, INT_MAX, 0, -1000000, 1000000};
+        int n = sizeof(arr) / sizeof(arr[0]);
         
-        printf("Исходный массив: ");
-        for (i = 0; i < n2; i++) {
-            printf("%d ", arr2[i]);
-        }
-        printf("\n");
+        printf("Original: [%d, %d, %d, %d, %d]\n", arr[0], arr[1], arr[2], arr[3], arr[4]);
         
-        pIEcoLab1->pVTbl->qsort(pIEcoLab1, arr2, n2);
+        pIEcoLab1->pVTbl->qsort(pIEcoLab1, arr, n);
         
-        printf("Отсортированный массив: ");
-        for (i = 0; i < n2; i++) {
-            printf("%d ", arr2[i]);
-        }
-        printf("\n");
-        
-        sorted = 1;
-        for (i = 0; i < n2 - 1; i++) {
-            if (arr2[i] > arr2[i + 1]) {
-                sorted = 0;
-                break;
-            }
-        }
-        printf("Результат: %s\n\n", sorted ? "УСПЕХ" : "ОШИБКА");
+        printf("Result: [%d, %d, %d, %d, %d]\n", arr[0], arr[1], arr[2], arr[3], arr[4]);
+        printf("Result: %s\n\n", isSorted(arr, n) ? "SUCCESS" : "FAILED");
     }
     
-    /* Тест 3: Сортировка массива в обратном порядке */
-    printf("=== Тест 3: Сортировка массива в обратном порядке ===\n");
+    /* Test 2: All identical elements */
+    printf("Test 2: All elements identical\n");
     {
-        int arr3[] = {5, 4, 3, 2, 1};
-        int n3 = sizeof(arr3) / sizeof(arr3[0]);
+        int arr[] = {5, 5, 5, 5, 5, 5, 5};
+        int n = sizeof(arr) / sizeof(arr[0]);
         
-        printf("Исходный массив: ");
-        for (i = 0; i < n3; i++) {
-            printf("%d ", arr3[i]);
-        }
+        printf("Original: ");
+        for (i = 0; i < n; i++) printf("%d ", arr[i]);
         printf("\n");
         
-        pIEcoLab1->pVTbl->qsort(pIEcoLab1, arr3, n3);
+        pIEcoLab1->pVTbl->qsort(pIEcoLab1, arr, n);
         
-        printf("Отсортированный массив: ");
-        for (i = 0; i < n3; i++) {
-            printf("%d ", arr3[i]);
-        }
+        printf("Result: ");
+        for (i = 0; i < n; i++) printf("%d ", arr[i]);
         printf("\n");
-        
-        sorted = 1;
-        for (i = 0; i < n3 - 1; i++) {
-            if (arr3[i] > arr3[i + 1]) {
-                sorted = 0;
-                break;
-            }
-        }
-        printf("Результат: %s\n\n", sorted ? "УСПЕХ" : "ОШИБКА");
+        printf("Result: %s\n\n", isSorted(arr, n) ? "SUCCESS" : "FAILED");
     }
     
-    /* Тест 4: Сортировка массива с одинаковыми элементами */
-    printf("=== Тест 4: Сортировка массива с одинаковыми элементами ===\n");
+    /* Test 3: Already sorted in reverse order */
+    printf("Test 3: Reverse sorted array\n");
     {
-        int arr4[] = {3, 3, 3, 1, 1, 2, 2};
-        int n4 = sizeof(arr4) / sizeof(arr4[0]);
+        int arr[] = {100, 90, 80, 70, 60, 50, 40, 30, 20, 10, 0};
+        int n = sizeof(arr) / sizeof(arr[0]);
         
-        printf("Исходный массив: ");
-        for (i = 0; i < n4; i++) {
-            printf("%d ", arr4[i]);
-        }
+        printf("Original: ");
+        for (i = 0; i < n; i++) printf("%d ", arr[i]);
         printf("\n");
         
-        pIEcoLab1->pVTbl->qsort(pIEcoLab1, arr4, n4);
+        pIEcoLab1->pVTbl->qsort(pIEcoLab1, arr, n);
         
-        printf("Отсортированный массив: ");
-        for (i = 0; i < n4; i++) {
-            printf("%d ", arr4[i]);
-        }
+        printf("Result: ");
+        for (i = 0; i < n; i++) printf("%d ", arr[i]);
         printf("\n");
-        
-        sorted = 1;
-        for (i = 0; i < n4 - 1; i++) {
-            if (arr4[i] > arr4[i + 1]) {
-                sorted = 0;
-                break;
-            }
-        }
-        printf("Результат: %s\n\n", sorted ? "УСПЕХ" : "ОШИБКА");
+        printf("Result: %s\n\n", isSorted(arr, n) ? "SUCCESS" : "FAILED");
     }
+}
+
+/*
+ *
+ * <сводка>
+ *   Функция тестирования производительности
+ * </сводка>
+ *
+ * <описание>
+ *   Тестирует производительность на больших массивах
+ * </описание>
+ *
+ */
+void performanceTest(IEcoLab1* pIEcoLab1, IEcoMemoryAllocator1* pIMem) {
+    int i;
+    clock_t start, end;
+    double time_taken;
+
+    int sizes[] = {1000, 5000, 10000};
+    int num_sizes = sizeof(sizes) / sizeof(sizes[0]);
     
-    /* Тест 5: Сортировка массива с одним элементом */
-    printf("=== Тест 5: Сортировка массива с одним элементом ===\n");
-    {
-        int arr5[] = {42};
-        int n5 = sizeof(arr5) / sizeof(arr5[0]);
+    printf("=========================================\n");
+    printf("PERFORMANCE TEST\n");
+    printf("=========================================\n\n");
+    
+    for (i = 0; i < num_sizes; i++) {
+        int n = sizes[i];
+        int* arr = (int*)pIMem->pVTbl->Alloc(pIMem, n * sizeof(int));
         
-        printf("Исходный массив: ");
-        for (i = 0; i < n5; i++) {
-            printf("%d ", arr5[i]);
+        if (arr == NULL) {
+            printf("Memory allocation error for performance test (n=%d)\n", n);
+            continue;
         }
-        printf("\n");
         
-        pIEcoLab1->pVTbl->qsort(pIEcoLab1, arr5, n5);
+        generateRandomArray(arr, n, -10000, 10000);
         
-        printf("Отсортированный массив: ");
-        for (i = 0; i < n5; i++) {
-            printf("%d ", arr5[i]);
-        }
-        printf("\n");
+        start = clock();
+        pIEcoLab1->pVTbl->qsort(pIEcoLab1, arr, n);
+        end = clock();
         
-        printf("Результат: %s\n\n", (n5 == 1 && arr5[0] == 42) ? "УСПЕХ" : "ОШИБКА");
+        time_taken = ((double)(end - start)) / CLOCKS_PER_SEC;
+        
+        printf("Array size: %d\n", n);
+        printf("Sorting time: %.4f seconds\n", time_taken);
+        printf("Verification: %s\n\n", isSorted(arr, n) ? "SUCCESS" : "FAILED");
+        
+        pIMem->pVTbl->Free(pIMem, arr);
     }
 }
 
@@ -199,98 +323,91 @@ void testHeapSort(IEcoLab1* pIEcoLab1, IEcoMemoryAllocator1* pIMem) {
  */
 int16_t EcoMain(IEcoUnknown* pIUnk) {
     int16_t result = -1;
-    /* Указатель на системный интерфейс */
+    /* System interface pointer */
     IEcoSystem1* pISys = 0;
-    /* Указатель на интерфейс работы с системной интерфейсной шиной */
+    /* Interface bus pointer */
     IEcoInterfaceBus1* pIBus = 0;
-    /* Указатель на интерфейс работы с памятью */
+    /* Memory allocator pointer */
     IEcoMemoryAllocator1* pIMem = 0;
-    char_t* name = 0;
-    char_t* copyName = 0;
-    /* Указатель на тестируемый интерфейс */
+    /* Test interface pointer */
     IEcoLab1* pIEcoLab1 = 0;
 
-    /* Проверка и создание системного интрефейса */
+    /* Check and create system interface */
     if (pISys == 0) {
         result = pIUnk->pVTbl->QueryInterface(pIUnk, &GID_IEcoSystem, (void **)&pISys);
         if (result != 0 && pISys == 0) {
-        /* Освобождение системного интерфейса в случае ошибки */
+        /* Release system interface in case of error */
             goto Release;
         }
     }
 
-    /* Получение интерфейса для работы с интерфейсной шиной */
+    /* Get interface bus */
     result = pISys->pVTbl->QueryInterface(pISys, &IID_IEcoInterfaceBus1, (void **)&pIBus);
     if (result != 0 || pIBus == 0) {
-        /* Освобождение в случае ошибки */
+        /* Release in case of error */
         goto Release;
     }
 #ifdef ECO_LIB
-    /* Регистрация статического компонента для работы со списком */
+    /* Register static component for list operations */
     result = pIBus->pVTbl->RegisterComponent(pIBus, &CID_EcoLab1, (IEcoUnknown*)GetIEcoComponentFactoryPtr_1F5DF16EE1BF43B999A434ED38FE8F3A);
     if (result != 0 ) {
-        /* Освобождение в случае ошибки */
+        /* Release in case of error */
         goto Release;
     }
 #endif
-    /* Получение интерфейса управления памятью */
+    /* Get memory management interface */
     result = pIBus->pVTbl->QueryComponent(pIBus, &CID_EcoMemoryManager1, 0, &IID_IEcoMemoryAllocator1, (void**) &pIMem);
 
-    /* Проверка */
+    /* Check */
     if (result != 0 || pIMem == 0) {
-        /* Освобождение системного интерфейса в случае ошибки */
+        /* Release system interface in case of error */
         goto Release;
     }
 
-    /* Выделение блока памяти */
-    name = (char_t *)pIMem->pVTbl->Alloc(pIMem, 10);
-
-    /* Заполнение блока памяти */
-    pIMem->pVTbl->Fill(pIMem, name, 'a', 9);
-
-
-    /* Получение тестируемого интерфейса */
+    /* Get test interface */
     result = pIBus->pVTbl->QueryComponent(pIBus, &CID_EcoLab1, 0, &IID_IEcoLab1, (void**) &pIEcoLab1);
     if (result != 0 || pIEcoLab1 == 0) {
-        /* Освобождение интерфейсов в случае ошибки */
+        /* Release interfaces in case of error */
         goto Release;
     }
 
     printf("=========================================\n");
-    printf("Тестирование функции сортировки кучей\n");
+    printf("COMPREHENSIVE HEAP SORT TESTING\n");
     printf("=========================================\n\n");
 
-    /* Запуск тестов */
-    testHeapSort(pIEcoLab1, pIMem);
+    /* Run mass testing */
+    massTestHeapSort(pIEcoLab1, pIMem);
+    
+    /* Edge case testing */
+    edgeCaseTests(pIEcoLab1, pIMem);
+    
+    /* Performance testing */
+    performanceTest(pIEcoLab1, pIMem);
 
     printf("=========================================\n");
-    printf("Все тесты завершены\n");
+    printf("ALL TESTS COMPLETED\n");
     printf("=========================================\n");
 
     result = 0;
 
-    /* Освлбождение блока памяти */
-    pIMem->pVTbl->Free(pIMem, name);
-
 Release:
 
-    /* Освобождение интерфейса для работы с интерфейсной шиной */
+    /* Release interface bus */
     if (pIBus != 0) {
         pIBus->pVTbl->Release(pIBus);
     }
 
-    /* Освобождение интерфейса работы с памятью */
+    /* Release memory allocator */
     if (pIMem != 0) {
         pIMem->pVTbl->Release(pIMem);
     }
 
-    /* Освобождение тестируемого интерфейса */
+    /* Release test interface */
     if (pIEcoLab1 != 0) {
         pIEcoLab1->pVTbl->Release(pIEcoLab1);
     }
 
-
-    /* Освобождение системного интерфейса */
+    /* Release system interface */
     if (pISys != 0) {
         pISys->pVTbl->Release(pISys);
     }
